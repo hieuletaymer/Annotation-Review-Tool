@@ -530,6 +530,10 @@ class AnnotatorApp:
         self.related_status_var = tk.StringVar(
             value="Select a detection to check related views"
         )
+        self.apply_related_var = tk.BooleanVar(value=True)
+        self.apply_related_text_var = tk.StringVar(
+            value="Apply classification and comment to all matching views"
+        )
         self.save_status_var = tk.StringVar(value="")
 
         self._configure_root()
@@ -1129,7 +1133,7 @@ class AnnotatorApp:
             wraplength=300,
         ).pack(anchor="w", pady=(2, 4))
         related_list_frame = tk.Frame(parent, bg=COLORS["panel"])
-        related_list_frame.pack(fill="x", pady=(0, 10))
+        related_list_frame.pack(fill="x", pady=(0, 4))
         self.related_list = tk.Listbox(
             related_list_frame,
             height=3,
@@ -1150,6 +1154,13 @@ class AnnotatorApp:
         self.related_list.configure(yscrollcommand=related_scrollbar.set)
         self.related_list.pack(side="left", fill="x", expand=True)
         related_scrollbar.pack(side="right", fill="y")
+        self.apply_related_checkbox = ttk.Checkbutton(
+            parent,
+            textvariable=self.apply_related_text_var,
+            variable=self.apply_related_var,
+        )
+        self.apply_related_checkbox.pack(anchor="w", pady=(0, 10))
+        self.apply_related_checkbox.state(["disabled"])
 
         ttk.Label(parent, text="Classification", style="Muted.TLabel").pack(
             anchor="w", pady=(0, 3)
@@ -1950,9 +1961,15 @@ class AnnotatorApp:
             saved_label = category_title(annotation.customer_defect_type)
             if annotation.customer_severity:
                 saved_label += f" — Severity {annotation.customer_severity}"
+            saved_source = (
+                "\nApplied from a matching view"
+                if annotation.review_method == "carried_over"
+                else ""
+            )
             detail += (
                 f"\n\nSaved annotation: {saved_label}"
                 f"\nRevision {annotation.revision}"
+                f"{saved_source}"
             )
         self.detail_text.insert("1.0", detail)
         self.detail_text.configure(state="disabled")
@@ -1993,7 +2010,7 @@ class AnnotatorApp:
                 "other_fm": "2",
                 "uncertain": "3",
                 "not_fm": "4",
-            }[category]
+            }.get(category, "")
         if category == item.kind:
             return "0"
         return {
@@ -2010,7 +2027,7 @@ class AnnotatorApp:
         self.category_button_frames.clear()
         if item is None:
             return
-        for index, category in enumerate(category_options(item)):
+        for index, category in enumerate(self._allowed_categories(item)):
             shortcut = self._category_shortcut(item, category)
             frame = tk.Frame(
                 self.category_choice_grid,
@@ -2043,6 +2060,17 @@ class AnnotatorApp:
             self.category_buttons[category] = button
             self.category_button_frames[category] = frame
 
+    def _allowed_categories(self, item: DefectItem) -> tuple[str, ...]:
+        options = list(category_options(item))
+        annotation = self.store.get(item) if self.store else None
+        if (
+            annotation
+            and annotation.customer_defect_type
+            and annotation.customer_defect_type not in options
+        ):
+            options.insert(0, annotation.customer_defect_type)
+        return tuple(options)
+
     def _update_choice_button_states(self) -> None:
         category = self.category_var.get().strip()
         severity = self.severity_var.get().strip()
@@ -2058,12 +2086,12 @@ class AnnotatorApp:
             )
 
         needs_severity = category_requires_severity(category)
-        if self.current_item and self.current_item.kind == "fm":
-            self.severity_heading_var.set("Severity — not needed for FM")
-        elif needs_severity:
+        if needs_severity:
             self.severity_heading_var.set(
                 "Severity — choose 1–5 (saves automatically)"
             )
+        elif self.current_item and self.current_item.kind == "fm":
+            self.severity_heading_var.set("Severity — not needed for FM")
         else:
             self.severity_heading_var.set(
                 "Severity — select the exposure or Scratch first"
@@ -2081,7 +2109,10 @@ class AnnotatorApp:
             )
 
     def _choose_category(self, category: str) -> None:
-        if not self.current_item or category not in category_options(self.current_item):
+        if (
+            not self.current_item
+            or category not in self._allowed_categories(self.current_item)
+        ):
             return
         self.category_var.set(category)
         self.severity_var.set("")
@@ -2118,6 +2149,10 @@ class AnnotatorApp:
         if not event or self._is_text_input(event.widget) or not self.current_item:
             return None
         key = (getattr(event, "char", "") or "").strip()
+        if category_requires_severity(self.category_var.get().strip()):
+            if key in {"1", "2", "3", "4", "5"}:
+                self._choose_severity(key)
+                return "break"
         if self.current_item.kind == "fm":
             category = {
                 "1": "hair",
@@ -2147,6 +2182,10 @@ class AnnotatorApp:
     def _refresh_related_detections(self) -> None:
         self.related_list.delete(0, "end")
         self.related_items = []
+        self.apply_related_text_var.set(
+            "Apply classification and comment to all matching views"
+        )
+        self.apply_related_checkbox.state(["disabled"])
         item = self.current_item
         if not item or not self.related_index or not self.store:
             self.related_status_var.set(
@@ -2164,6 +2203,11 @@ class AnnotatorApp:
             self.related_status_var.set("No repeated view was found")
             return
         self.related_items = eligible_group
+        self.apply_related_text_var.set(
+            "Apply classification and comment to all "
+            f"{len(eligible_group)} matching views"
+        )
+        self.apply_related_checkbox.state(["!disabled"])
 
         reviewed_decisions = {
             (annotation.customer_defect_type, annotation.customer_severity)
@@ -2199,6 +2243,8 @@ class AnnotatorApp:
                         if customer_type == candidate.kind
                         else f"{decision} • {severity}"
                     )
+                if annotation.review_method == "carried_over":
+                    decision += " • Carried"
             self.related_list.insert(
                 "end",
                 f"Capture {candidate.trigger_id} • CAM {candidate.camera} • "
@@ -2224,6 +2270,28 @@ class AnnotatorApp:
                 self.queue_tree.see(iid)
                 return
         self.select_item(item)
+
+    def _annotation_targets(
+        self, source_item: DefectItem
+    ) -> tuple[DefectItem, ...]:
+        if not self.apply_related_var.get() or not self.related_index:
+            return (source_item,)
+        matching = [
+            candidate
+            for candidate in self.related_index.group_for(source_item)
+            if candidate.run_key == source_item.run_key
+            and is_customer_review_candidate(candidate)
+        ]
+        if len(matching) <= 1:
+            return (source_item,)
+        return (
+            source_item,
+            *(
+                candidate
+                for candidate in matching
+                if candidate.key != source_item.key
+            ),
+        )
 
     def _update_save_button_highlight(
         self, annotation: Annotation | None
@@ -2285,7 +2353,7 @@ class AnnotatorApp:
                 parent=self.root,
             )
             return
-        if category not in category_options(self.current_item):
+        if category not in self._allowed_categories(self.current_item):
             messagebox.showwarning(
                 "Updated category required",
                 "Choose one of the customer review categories before saving.",
@@ -2313,14 +2381,26 @@ class AnnotatorApp:
         decision = customer_decision_for(category, severity)
 
         saved_item = self.current_item
-        annotation = self.store.save(
-            item=saved_item,
-            customer_decision=decision,
-            customer_defect_type=category,
-            customer_severity=severity,
-            reviewer=reviewer,
-            comment=comment,
-        )
+        targets = self._annotation_targets(saved_item)
+        annotation: Annotation | None = None
+        for target in targets:
+            is_direct = target.key == saved_item.key
+            saved_annotation = self.store.save(
+                item=target,
+                customer_decision=decision,
+                customer_defect_type=category,
+                customer_severity=severity,
+                reviewer=reviewer,
+                comment=comment,
+                review_method="direct" if is_direct else "carried_over",
+                carried_from_run_id="" if is_direct else saved_item.run_key,
+                carried_from_defect_id=(
+                    "" if is_direct else saved_item.defect_id
+                ),
+            )
+            if is_direct:
+                annotation = saved_annotation
+        assert annotation is not None
         save_warning = ""
         if self.dataset is not None:
             try:
@@ -2331,9 +2411,13 @@ class AnnotatorApp:
         saved_label = category_title(category)
         if severity:
             saved_label += f" — Severity {severity}"
-        self.save_status_var.set(
-            f"Saved: {saved_label}{save_warning}"
-        )
+        if len(targets) > 1:
+            status = (
+                f"Applied to {len(targets)} matching views: {saved_label}"
+            )
+        else:
+            status = f"Saved: {saved_label}"
+        self.save_status_var.set(f"{status}{save_warning}")
         self.refresh_queue(
             preserve_key=saved_item.key,
             keep_current_if_filtered_out=True,

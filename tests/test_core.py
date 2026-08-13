@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import os
 import tempfile
 import unittest
@@ -11,7 +12,11 @@ from unittest.mock import patch
 from guidezilla_annotator.dataset import DatasetError, load_dataset
 from guidezilla_annotator.related import RelatedDetectionIndex
 from guidezilla_annotator.session import SessionState, SessionStore
-from guidezilla_annotator.storage import AnnotationStore
+from guidezilla_annotator.storage import (
+    ANNOTATION_FIELDS,
+    HISTORY_FIELDS,
+    AnnotationStore,
+)
 from guidezilla_annotator.ui import (
     COLORS,
     MAX_ZOOM,
@@ -397,9 +402,15 @@ class AnnotationStoreTests(unittest.TestCase):
                 customer_severity="2",
                 reviewer="Test Reviewer",
                 comment="Reviewed again at full frame.",
+                review_method="carried_over",
+                carried_from_run_id="source/run",
+                carried_from_defect_id="source_defect",
             )
 
             self.assertEqual(first.revision, 1)
+            self.assertEqual(first.review_method, "direct")
+            self.assertEqual(first.carried_from_run_id, "")
+            self.assertEqual(first.carried_from_defect_id, "")
             self.assertEqual(second.revision, 2)
             reloaded = AnnotationStore(SAMPLE_ROOT, project_dir=project_dir)
             saved = reloaded.get(self.item)
@@ -407,6 +418,11 @@ class AnnotationStoreTests(unittest.TestCase):
             assert saved is not None
             self.assertEqual(saved.customer_decision, "not_defect")
             self.assertEqual(saved.customer_severity, "2")
+            self.assertEqual(saved.review_method, "carried_over")
+            self.assertEqual(saved.carried_from_run_id, "source/run")
+            self.assertEqual(
+                saved.carried_from_defect_id, "source_defect"
+            )
             self.assertEqual(saved.revision, 2)
             self.assertEqual(len(reloaded.recent_history()), 2)
 
@@ -429,6 +445,13 @@ class AnnotationStoreTests(unittest.TestCase):
                 reviewed_row["customer_decision"], "not_defect"
             )
             self.assertEqual(reviewed_row["customer_severity"], "2")
+            self.assertEqual(reviewed_row["review_method"], "carried_over")
+            self.assertEqual(
+                reviewed_row["carried_from_run_id"], "source/run"
+            )
+            self.assertEqual(
+                reviewed_row["carried_from_defect_id"], "source_defect"
+            )
             self.assertEqual(reviewed_row["review_revision"], "2")
 
             with reloaded.annotations_path.open(
@@ -437,8 +460,89 @@ class AnnotationStoreTests(unittest.TestCase):
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["original_kind"], self.item.kind)
+            self.assertEqual(rows[0]["review_method"], "carried_over")
+            project = json.loads(
+                reloaded.manifest_path.read_text(encoding="utf-8")
+            )
+            self.assertEqual(project["schema_version"], 3)
         source_after = (source_csv.stat().st_size, source_csv.stat().st_mtime_ns)
         self.assertEqual(source_after, source_before)
+
+    def test_legacy_annotation_and_history_gain_provenance_fields(self) -> None:
+        provenance_fields = {
+            "review_method",
+            "carried_from_run_id",
+            "carried_from_defect_id",
+        }
+        legacy_fields = [
+            field for field in ANNOTATION_FIELDS if field not in provenance_fields
+        ]
+        legacy_row = {
+            "run_id": self.item.run_key,
+            "defect_id": self.item.defect_id,
+            "original_kind": self.item.kind,
+            "original_auto_decision": self.item.auto_decision,
+            "original_production_decision": self.item.production_decision,
+            "customer_decision": "defect",
+            "customer_defect_type": self.item.kind,
+            "customer_severity": "4",
+            "reviewer": "Legacy Reviewer",
+            "comment": "Created before grouped review.",
+            "updated_at_utc": "2026-01-01T00:00:00+00:00",
+            "revision": "1",
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project_dir = Path(temp_dir) / "review_project"
+            project_dir.mkdir()
+            (project_dir / "project.json").write_text(
+                json.dumps({"schema_version": 2}), encoding="utf-8"
+            )
+            with (project_dir / "annotations.csv").open(
+                "w", encoding="utf-8-sig", newline=""
+            ) as handle:
+                writer = csv.DictWriter(handle, fieldnames=legacy_fields)
+                writer.writeheader()
+                writer.writerow(legacy_row)
+            with (project_dir / "annotation_history.csv").open(
+                "w", encoding="utf-8-sig", newline=""
+            ) as handle:
+                writer = csv.DictWriter(
+                    handle, fieldnames=["change_id", *legacy_fields]
+                )
+                writer.writeheader()
+                writer.writerow({"change_id": "legacy-change", **legacy_row})
+
+            store = AnnotationStore(SAMPLE_ROOT, project_dir=project_dir)
+            loaded = store.get(self.item)
+            self.assertIsNotNone(loaded)
+            assert loaded is not None
+            self.assertEqual(loaded.review_method, "direct")
+            self.assertEqual(loaded.carried_from_run_id, "")
+            self.assertEqual(loaded.carried_from_defect_id, "")
+            self.assertEqual(
+                json.loads(store.manifest_path.read_text(encoding="utf-8"))[
+                    "schema_version"
+                ],
+                3,
+            )
+
+            store.save(
+                self.item,
+                customer_decision="not_defect",
+                customer_defect_type=self.item.kind,
+                customer_severity="2",
+                reviewer="Current Reviewer",
+                comment="Updated after upgrade.",
+            )
+            with store.history_path.open(
+                "r", encoding="utf-8-sig", newline=""
+            ) as handle:
+                reader = csv.DictReader(handle)
+                history_rows = list(reader)
+                self.assertEqual(reader.fieldnames, HISTORY_FIELDS)
+            self.assertEqual(len(history_rows), 2)
+            self.assertEqual(history_rows[0]["review_method"], "direct")
+            self.assertEqual(history_rows[1]["review_method"], "direct")
 
 
 class SessionStoreTests(unittest.TestCase):

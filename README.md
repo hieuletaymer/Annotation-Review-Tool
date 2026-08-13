@@ -5,7 +5,7 @@ detections. It reads the machine export without changing it and saves customer
 classifications in a separate annotation project. A compact white-and-orange
 Taymer brand mark appears at the far-left of the dark application header.
 
-This customer-focused `0.3.12` copy keeps the original Annotation Review
+This customer-focused `0.4.0` copy keeps the original Annotation Review
 workflow and adapts a small set of useful ideas from Taymer's engineering
 labeling tools. Model checkpoints, inference settings, training controls, and
 other engineering-only options remain outside the customer interface.
@@ -64,10 +64,13 @@ other engineering-only options remain outside the customer interface.
     The `Up` and `Down` arrow keys navigate the queue even when an image or
     classification button has focus. Text-entry fields retain their normal
     arrow-key behavior.
-13. **Possible same issue** identifies nearby eligible detections that may show the same
-   physical location in an overlapping capture. The full matching group stays
-   visible, with the currently open detection highlighted. Selecting another
-   row opens it for comparison. The app never copies a decision automatically.
+13. **Possible same issue** identifies nearby eligible detections that may show
+    the same physical location in overlapping captures. The full matching group
+    stays visible, with the currently open detection highlighted. By default,
+    one classification, severity, and comment is applied to every matching view
+    in the same run/part. Clear **Apply classification and comment to all matching
+    views** to make a single-view correction. Every affected detection keeps its
+    own annotation row, revision history, and direct/carried-over source record.
 14. Only one Annotation Review instance can run in a Windows session. Opening
     it again displays a message, restores the existing window when possible,
     and closes the duplicate before it can write annotation data.
@@ -125,7 +128,7 @@ Windows it is stored separately for each user at:
 The customer can run the versioned file in `dist` directly:
 
 ```text
-AnnotationReview-0.3.12.exe
+AnnotationReview-0.4.0.exe
 ```
 
 Python and Pillow are bundled into this single file, so the customer does not
@@ -161,6 +164,9 @@ customer_defect_type
 customer_severity
 reviewer
 comment
+review_method
+carried_from_run_id
+carried_from_defect_id
 updated_at_utc
 revision
 ```
@@ -190,8 +196,9 @@ The tests validate the supplied machine export, five-camera raw-image
 resolution, stitched FM selection and raw-camera fallback, visible customer
 category/severity buttons, keyboard shortcuts, immediate saving,
 threshold/boundary filtering, pass-risk tiers, eligible related-view grouping,
-synchronized zoom and pan, navigation reset behavior, annotation persistence,
-the merged reviewed manifest, and revision history.
+synchronized zoom and pan, navigation reset behavior, optional matching-view
+carry-over with source provenance, annotation persistence, the merged reviewed
+manifest, and revision history.
 
 ## Updating and rebuilding the EXE
 
@@ -199,7 +206,7 @@ Every code change requires a new build; an existing EXE does not update itself.
 
 1. Make and test the source-code changes.
 2. Increase `__version__` in `guidezilla_annotator/__init__.py`, for example
-   from `0.3.12` to `0.3.13`.
+   from `0.4.0` to `0.4.1`.
 3. Double-click `build_exe.bat`.
 4. After the tests and build finish, send the newly versioned EXE from `dist`
    to the customer.

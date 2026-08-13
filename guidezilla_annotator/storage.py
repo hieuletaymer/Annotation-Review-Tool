@@ -23,6 +23,9 @@ ANNOTATION_FIELDS = [
     "customer_severity",
     "reviewer",
     "comment",
+    "review_method",
+    "carried_from_run_id",
+    "carried_from_defect_id",
     "updated_at_utc",
     "revision",
 ]
@@ -34,6 +37,9 @@ REVIEW_MANIFEST_FIELDS = [
     "customer_severity",
     "reviewer",
     "review_comment",
+    "review_method",
+    "carried_from_run_id",
+    "carried_from_defect_id",
     "reviewed_at_utc",
     "review_revision",
 ]
@@ -51,6 +57,9 @@ class Annotation:
     customer_severity: str
     reviewer: str
     comment: str
+    review_method: str
+    carried_from_run_id: str
+    carried_from_defect_id: str
     updated_at_utc: str
     revision: int
 
@@ -77,14 +86,34 @@ class AnnotationStore:
         self._load()
 
     def _write_manifest_if_needed(self) -> None:
+        payload: dict[str, object]
         if self.manifest_path.exists():
-            return
-        payload = {
-            "schema_version": 2,
-            "source_dataset": str(self.dataset_root),
-            "created_at_utc": datetime.now(timezone.utc).isoformat(),
-            "note": "The source machine export remains read-only. Labels are stored here.",
-        }
+            try:
+                current = json.loads(
+                    self.manifest_path.read_text(encoding="utf-8")
+                )
+            except (OSError, json.JSONDecodeError):
+                return
+            if not isinstance(current, dict):
+                return
+            try:
+                schema_version = int(current.get("schema_version", 0))
+            except (TypeError, ValueError):
+                schema_version = 0
+            if schema_version >= 3:
+                return
+            payload = current
+            payload["schema_version"] = 3
+        else:
+            payload = {
+                "schema_version": 3,
+                "source_dataset": str(self.dataset_root),
+                "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                "note": (
+                    "The source machine export remains read-only. "
+                    "Labels are stored here."
+                ),
+            }
         self.manifest_path.write_text(
             json.dumps(payload, indent=2), encoding="utf-8"
         )
@@ -116,6 +145,15 @@ class AnnotationStore:
                         ),
                         reviewer=row.get("reviewer", ""),
                         comment=row.get("comment", ""),
+                        review_method=(
+                            row.get("review_method", "") or "direct"
+                        ),
+                        carried_from_run_id=row.get(
+                            "carried_from_run_id", ""
+                        ),
+                        carried_from_defect_id=row.get(
+                            "carried_from_defect_id", ""
+                        ),
                         updated_at_utc=row.get("updated_at_utc", ""),
                         revision=int(row.get("revision") or 1),
                     )
@@ -134,6 +172,9 @@ class AnnotationStore:
         reviewer: str,
         comment: str,
         customer_severity: str = "",
+        review_method: str = "direct",
+        carried_from_run_id: str = "",
+        carried_from_defect_id: str = "",
     ) -> Annotation:
         previous = self.get(item)
         annotation = Annotation(
@@ -147,6 +188,9 @@ class AnnotationStore:
             customer_severity=customer_severity.strip(),
             reviewer=reviewer.strip(),
             comment=comment.strip(),
+            review_method=review_method.strip() or "direct",
+            carried_from_run_id=carried_from_run_id.strip(),
+            carried_from_defect_id=carried_from_defect_id.strip(),
             updated_at_utc=datetime.now(timezone.utc).isoformat(),
             revision=(previous.revision + 1) if previous else 1,
         )
@@ -180,6 +224,7 @@ class AnnotationStore:
                 os.unlink(temp_name)
 
     def _append_history(self, annotation: Annotation) -> None:
+        self._upgrade_history_schema_if_needed()
         new_file = not self.history_path.exists()
         with self.history_path.open(
             "a", encoding="utf-8-sig", newline=""
@@ -190,6 +235,40 @@ class AnnotationStore:
             writer.writerow(
                 {"change_id": str(uuid.uuid4()), **_annotation_row(annotation)}
             )
+
+    def _upgrade_history_schema_if_needed(self) -> None:
+        if not self.history_path.exists():
+            return
+        with self.history_path.open(
+            "r", encoding="utf-8-sig", newline=""
+        ) as handle:
+            reader = csv.DictReader(handle)
+            if reader.fieldnames == HISTORY_FIELDS:
+                return
+            rows = list(reader)
+        for row in rows:
+            row["review_method"] = row.get("review_method") or "direct"
+            row.setdefault("carried_from_run_id", "")
+            row.setdefault("carried_from_defect_id", "")
+        fd, temp_name = tempfile.mkstemp(
+            prefix="annotation_history_",
+            suffix=".tmp",
+            dir=self.project_dir,
+            text=True,
+        )
+        try:
+            with os.fdopen(
+                fd, "w", encoding="utf-8-sig", newline=""
+            ) as handle:
+                writer = csv.DictWriter(
+                    handle, fieldnames=HISTORY_FIELDS, extrasaction="ignore"
+                )
+                writer.writeheader()
+                writer.writerows(rows)
+            os.replace(temp_name, self.history_path)
+        finally:
+            if os.path.exists(temp_name):
+                os.unlink(temp_name)
 
     def recent_history(self, limit: int = 10) -> list[dict[str, str]]:
         if not self.history_path.exists():
@@ -262,6 +341,21 @@ class AnnotationStore:
                             ),
                             "review_comment": (
                                 annotation.comment if annotation else ""
+                            ),
+                            "review_method": (
+                                annotation.review_method
+                                if annotation
+                                else ""
+                            ),
+                            "carried_from_run_id": (
+                                annotation.carried_from_run_id
+                                if annotation
+                                else ""
+                            ),
+                            "carried_from_defect_id": (
+                                annotation.carried_from_defect_id
+                                if annotation
+                                else ""
                             ),
                             "reviewed_at_utc": (
                                 annotation.updated_at_utc

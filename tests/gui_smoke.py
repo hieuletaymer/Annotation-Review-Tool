@@ -266,6 +266,9 @@ def main() -> None:
     )
     assert app.related_list.curselection() == (repeated_index,)
     assert "matching detections" in app.related_status_var.get()
+    assert app.apply_related_var.get()
+    assert app.apply_related_checkbox.instate(("!disabled",))
+    assert str(len(eligible_group)) in app.apply_related_text_var.get()
     assert all(
         app.related_list.get(index).startswith("Capture ")
         for index in range(app.related_list.size())
@@ -329,6 +332,68 @@ def main() -> None:
         app.filter_combo.current(FILTERS.index("Review Queue"))
         app.filter_combo.event_generate("<<ComboboxSelected>>")
         root.update()
+
+        app.select_item(repeated_item)
+        root.update()
+        assert app.apply_related_var.get()
+        assert app.apply_related_checkbox.instate(("!disabled",))
+        assert app.category_var.get() == repeated_item.kind
+        app.comment_text.insert("1.0", "One decision for matching views")
+        app.severity_buttons["4"].invoke()
+        root.update()
+        assert app.current_item is not None
+        assert app.current_item.key == repeated_item.key
+        assert app.save_status_var.get().startswith(
+            f"Applied to {len(eligible_group)} matching views"
+        )
+        for candidate in eligible_group:
+            carried = app.store.get(candidate)
+            assert carried is not None
+            assert carried.customer_defect_type == repeated_item.kind
+            assert carried.customer_severity == "4"
+            assert carried.comment == "One decision for matching views"
+            if candidate.key == repeated_item.key:
+                assert carried.review_method == "direct"
+                assert carried.carried_from_run_id == ""
+                assert carried.carried_from_defect_id == ""
+            else:
+                assert carried.review_method == "carried_over"
+                assert carried.carried_from_run_id == repeated_item.run_key
+                assert (
+                    carried.carried_from_defect_id
+                    == repeated_item.defect_id
+                )
+
+        single_item = next(
+            item for item in eligible_group if item.key != repeated_item.key
+        )
+        previous_revisions = {
+            item.key: app.store.get(item).revision for item in eligible_group
+        }
+        app.apply_related_var.set(False)
+        app.select_item(single_item)
+        root.update()
+        app.comment_text.delete("1.0", "end")
+        app.comment_text.insert("1.0", "Single-view correction")
+        app.severity_buttons["2"].invoke()
+        root.update()
+        assert app.current_item is not None
+        assert app.current_item.key == single_item.key
+        assert app.save_status_var.get().startswith("Saved:")
+        for candidate in eligible_group:
+            saved = app.store.get(candidate)
+            assert saved is not None
+            expected_revision = previous_revisions[candidate.key]
+            if candidate.key == single_item.key:
+                assert saved.revision == expected_revision + 1
+                assert saved.review_method == "direct"
+                assert saved.customer_severity == "2"
+                assert saved.comment == "Single-view correction"
+            else:
+                assert saved.revision == expected_revision
+                assert saved.customer_severity == "4"
+        app.apply_related_var.set(True)
+
         review_item = app.filtered_items[0]
         app.select_item(review_item)
         root.update()
@@ -465,8 +530,9 @@ def main() -> None:
         "GUI session resume, priority/defect filtering and clear reset, customer capture wording, hidden box-score toggle, compact/global-key four-tier queue, scrollable review panel with fixed save button, related views, visible label buttons, "
         "hotkey auto-save, customer-only details, "
         "centered navigation, focus/H-key, clickable-box, zoom/pan/reset, "
-        "stay-on-save, category/severity storage, reviewed manifest, and "
-        "saved-choice highlight checks passed."
+        "stay-on-save, matching-view carry-over/single-view override, "
+        "category/severity storage, reviewed manifest, and saved-choice "
+        "highlight checks passed."
     )
 
 
