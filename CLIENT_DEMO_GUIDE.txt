@@ -1,0 +1,85 @@
+ANNOTATION REVIEW — CLIENT REVIEW CALL GUIDE
+
+OPEN
+
+1. Start Annotation Review from AnnotationReview-Main.
+2. Select Open inspection data.
+3. Open this exact parent folder:
+
+   C:\Taymer\Software\Annotation app\AnnotationReview-Main\Sample
+
+4. Do not select BatchID1, BatchID2, or an individual Part folder.
+
+SHORT INTRODUCTION
+
+"Annotation Review is an offline tool for the inspection results that need
+human judgment. It keeps the original machine output unchanged, organizes
+borderline items by review priority, and saves the customer's correction in a
+separate annotation project that Taymer can cross-reference for retraining."
+
+RECOMMENDED 8–10 MINUTE WALKTHROUGH
+
+1. Priority queue
+   - Show that Priority is the default.
+   - Explain that only customer-review candidates are shown; confident
+     auto-pass, confident auto-fail, and boundary-gated records are excluded.
+
+2. Five-camera and severity workflow
+   - Filter Defect type to Exposed braid.
+   - Open BatchID1 / Part 01 - Braid Borderline.
+   - Select Capture 46, CAM 1.
+   - Show camera 1–5, scroll zoom, drag pan, and hold H to hide overlays.
+   - Show all three entries under Possible same issue.
+   - Choose a 1–5 severity and point out the automatic save/highlight.
+
+3. Another structural defect
+   - Filter to Exposed collar or Exposed marker band.
+   - For collar, use BatchID1 / Part 02.
+   - For marker band, use BatchID2 / Part 03 to demonstrate fail-side review.
+
+4. Stitched FM workflow
+   - Filter to FM.
+   - Open BatchID1 / Part 04 - FM Borderline for a normal borderline example.
+   - Choose Hair, Other FM, Uncertain, or Not FM and show automatic saving.
+   - Optionally open BatchID2 / Part 04 to discuss high pass risk with low
+     clear-fail evidence, without displaying technical scores to the client.
+
+5. Completion and handoff
+   - Select Clear to return to Priority/all defect types.
+   - Change Show to Annotated to display completed work.
+   - Open the saved reviews folder.
+   - Explain that reviewed_manifest.csv joins the original detection/image
+     references with the latest customer label. The source Sample is unchanged.
+
+GOOD PARTS BY PURPOSE
+
+BatchID1
+  Part 01 - Braid Borderline       Passing-side borderline and related views
+  Part 02 - Collar Borderline      Passing-side collar severity review
+  Part 03 - Marker Band Review     General uncertainty
+  Part 04 - FM Borderline          Two stitched FM cases
+  Part 05 - FM Unusual             High pass risk with low clear-fail evidence
+
+BatchID2
+  Part 01 - Braid Uncertain        Mid/high uncertainty and related views
+  Part 02 - Collar Uncertain       Mid/high uncertainty and related views
+  Part 03 - Marker Band Fail-side  Tier 3 and Tier 4 examples
+  Part 04 - FM High Pass Low Fail  Stitched unusual-model case
+  Part 05 - FM Likely Fail         Stitched likely-fail review case
+
+CUSTOMER FEEDBACK QUESTIONS
+
+- Are the four priority descriptions understandable?
+- Do the five-camera and stitched views provide enough visual context?
+- Are the 1–5 severity levels appropriate for structural defects?
+- Are Hair, Other FM, Uncertain, and Not FM sufficient for FM?
+- Is the automatic-save behavior clear and comfortable?
+- Who should review and how should completed annotation folders reach Taymer?
+
+BEFORE THE CALL
+
+- Use the current 0.3.12 source through run_app.bat unless a new EXE has been
+  built from that version.
+- Close other Annotation Review instances.
+- Practice once, then rename Sample_annotations so the live demo starts clean.
+- Keep developer scores hidden during the customer walkthrough.

@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*_annotations/
+Sample/
+build/
+dist/
+*.spec
+.idea/
+.vscode/
+*.log
