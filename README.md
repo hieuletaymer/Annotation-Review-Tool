@@ -51,11 +51,17 @@ other engineering-only options remain outside the customer interface.
     selected automatically. The five visible severity buttons use keys `1`–`5`
     for clear pass, borderline pass, borderline / uncertain, borderline fail,
     and clear fail. Selecting severity saves immediately.
-11. To change the category manually, use the visible buttons: `0` returns to
-    the detected exposure, `6` selects **Scratch**, `7` selects **Embedded FM**,
-    `8` selects **External FM**, and `9` selects **Other**. Scratch waits for a
-    severity choice; Embedded/External FM save immediately. Other requires a
-    comment and can be saved with `Ctrl+Enter` or **Save comment / update**.
+11. To change the category manually, use the visible buttons: `0` opens
+    **Reselect classification**, a short list of **Exposed braid**, **Exposed
+    collar**, and **Exposed marker band** so the reviewer can correct the
+    system's exposure type when it picked the wrong one of those three (for
+    example the system said braid but the physical defect is actually the
+    collar). If the detected type is already correct, leave it alone and go
+    straight to severity. `6` selects **Scratch**, `7` selects **Embedded FM**,
+    `8` selects **External FM**, and `9` selects **Other**. A reselected
+    exposure type and Scratch both wait for a severity choice; Embedded/
+    External FM save immediately. Other requires a comment and can be saved
+    with `Ctrl+Enter` or **Save comment / update**.
 12. Automatic saving never advances to another image. The current detection
     stays selected so the reviewer can verify or revise it before using the
      larger **Previous** and **Next** controls centered below CAM 3. The manual
@@ -197,8 +203,8 @@ resolution, stitched FM selection and raw-camera fallback, visible customer
 category/severity buttons, keyboard shortcuts, immediate saving,
 threshold/boundary filtering, pass-risk tiers, eligible related-view grouping,
 synchronized zoom and pan, navigation reset behavior, optional matching-view
-carry-over with source provenance, annotation persistence, the merged reviewed
-manifest, and revision history.
+carry-over with source provenance, exposure-type reselect classification,
+annotation persistence, the merged reviewed manifest, and revision history.
 
 ## Updating and rebuilding the EXE
 

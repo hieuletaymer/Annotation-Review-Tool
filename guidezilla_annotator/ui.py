@@ -52,11 +52,13 @@ DECISION_LABELS = {
 }
 
 FM_CATEGORIES = ("hair", "other_fm", "uncertain", "not_fm")
-EXPOSURE_KINDS = {
+EXPOSURE_KIND_ORDER = (
     "exposed_braid",
     "exposed_collar",
     "exposed_marker_band",
-}
+)
+EXPOSURE_KINDS = set(EXPOSURE_KIND_ORDER)
+EXPOSURE_RESELECT_KEY = "__reselect_exposure__"
 SECONDARY_CATEGORIES = ("scratch", "embedded_fm", "external_fm", "other")
 SEVERITY_CATEGORIES = {*EXPOSURE_KINDS, "scratch"}
 SEVERITY_OPTIONS = (
@@ -178,6 +180,12 @@ def review_tier_label(tier: int) -> str:
 def category_options(item: DefectItem) -> tuple[str, ...]:
     if item.kind == "fm":
         return FM_CATEGORIES
+    if item.kind in EXPOSURE_KINDS:
+        ordered_exposures = (
+            item.kind,
+            *(kind for kind in EXPOSURE_KIND_ORDER if kind != item.kind),
+        )
+        return tuple(dict.fromkeys((*ordered_exposures, *SECONDARY_CATEGORIES)))
     primary = item.kind if item.kind else "other"
     return tuple(dict.fromkeys((primary, *SECONDARY_CATEGORIES)))
 
@@ -2027,38 +2035,118 @@ class AnnotatorApp:
         self.category_button_frames.clear()
         if item is None:
             return
-        for index, category in enumerate(self._allowed_categories(item)):
+        options = self._allowed_categories(item)
+        is_exposure_item = item.kind in EXPOSURE_KINDS
+        index = 0
+        if is_exposure_item:
+            exposure_options = tuple(
+                category for category in options if category in EXPOSURE_KINDS
+            )
+            self._build_exposure_reselect_button(exposure_options, index)
+            index += 1
+            options = tuple(
+                category for category in options if category not in EXPOSURE_KINDS
+            )
+        for category in options:
             shortcut = self._category_shortcut(item, category)
-            frame = tk.Frame(
-                self.category_choice_grid,
-                bg=COLORS["panel"],
-                padx=2,
-                pady=2,
+            self._build_category_button(category, shortcut, index)
+            index += 1
+
+    def _build_category_button(
+        self, category: str, shortcut: str, index: int
+    ) -> None:
+        frame = tk.Frame(
+            self.category_choice_grid,
+            bg=COLORS["panel"],
+            padx=2,
+            pady=2,
+        )
+        frame.grid(row=index // 2, column=index % 2, sticky="nsew")
+        button = tk.Button(
+            frame,
+            text=f"{shortcut}  {category_title(category)}".strip(),
+            command=lambda value=category: self._choose_category(value),
+            bg=COLORS["panel_alt"],
+            activebackground=COLORS["accent_dark"],
+            fg=COLORS["text"],
+            activeforeground="#ffffff",
+            anchor="w",
+            padx=8,
+            pady=6,
+            relief="flat",
+            borderwidth=0,
+            highlightthickness=0,
+            font=("Segoe UI", 9),
+        )
+        button.pack(fill="both", expand=True)
+        self.category_buttons[category] = button
+        self.category_button_frames[category] = frame
+
+    def _build_exposure_reselect_button(
+        self, exposure_options: tuple[str, ...], index: int
+    ) -> None:
+        frame = tk.Frame(
+            self.category_choice_grid,
+            bg=COLORS["panel"],
+            padx=2,
+            pady=2,
+        )
+        frame.grid(row=index // 2, column=index % 2, sticky="nsew")
+        button = tk.Button(
+            frame,
+            text="0  Reselect classification ▾",
+            command=lambda: self._open_exposure_reselect_menu(
+                exposure_options
+            ),
+            bg=COLORS["panel_alt"],
+            activebackground=COLORS["accent_dark"],
+            fg=COLORS["text"],
+            activeforeground="#ffffff",
+            anchor="w",
+            padx=8,
+            pady=6,
+            relief="flat",
+            borderwidth=0,
+            highlightthickness=0,
+            font=("Segoe UI", 9),
+        )
+        button.pack(fill="both", expand=True)
+        self.category_buttons[EXPOSURE_RESELECT_KEY] = button
+        self.category_button_frames[EXPOSURE_RESELECT_KEY] = frame
+
+    def _open_exposure_reselect_menu(
+        self, exposure_options: tuple[str, ...] | None = None
+    ) -> None:
+        item = self.current_item
+        if not item or item.kind not in EXPOSURE_KINDS:
+            return
+        options = exposure_options or self._exposure_reselect_options(item)
+        button = self.category_buttons.get(EXPOSURE_RESELECT_KEY)
+        if button is None:
+            return
+        menu = tk.Menu(self.root, tearoff=0)
+        for kind in options:
+            label = category_title(kind)
+            if kind == item.kind:
+                label += " (system-detected)"
+            menu.add_command(
+                label=label,
+                command=lambda value=kind: self._choose_category(value),
             )
-            frame.grid(
-                row=index // 2,
-                column=index % 2,
-                sticky="nsew",
-            )
-            button = tk.Button(
-                frame,
-                text=f"{shortcut}  {category_title(category)}".strip(),
-                command=lambda value=category: self._choose_category(value),
-                bg=COLORS["panel_alt"],
-                activebackground=COLORS["accent_dark"],
-                fg=COLORS["text"],
-                activeforeground="#ffffff",
-                anchor="w",
-                padx=8,
-                pady=6,
-                relief="flat",
-                borderwidth=0,
-                highlightthickness=0,
-                font=("Segoe UI", 9),
-            )
-            button.pack(fill="both", expand=True)
-            self.category_buttons[category] = button
-            self.category_button_frames[category] = frame
+        x = button.winfo_rootx()
+        y = button.winfo_rooty() + button.winfo_height()
+        try:
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
+
+    @staticmethod
+    def _exposure_reselect_options(item: DefectItem) -> tuple[str, ...]:
+        return tuple(
+            category
+            for category in category_options(item)
+            if category in EXPOSURE_KINDS
+        )
 
     def _allowed_categories(self, item: DefectItem) -> tuple[str, ...]:
         options = list(category_options(item))
@@ -2074,8 +2162,19 @@ class AnnotatorApp:
     def _update_choice_button_states(self) -> None:
         category = self.category_var.get().strip()
         severity = self.severity_var.get().strip()
+        reselect_button = self.category_buttons.get(EXPOSURE_RESELECT_KEY)
+        if reselect_button is not None:
+            label = (
+                category_title(category)
+                if category in EXPOSURE_KINDS
+                else "Reselect classification"
+            )
+            reselect_button.configure(text=f"0  {label} ▾")
         for value, button in self.category_buttons.items():
-            selected = value == category
+            if value == EXPOSURE_RESELECT_KEY:
+                selected = category in EXPOSURE_KINDS
+            else:
+                selected = value == category
             self.category_button_frames[value].configure(
                 bg=COLORS["selected"] if selected else COLORS["panel"]
             )
@@ -2167,8 +2266,13 @@ class AnnotatorApp:
         if key in {"1", "2", "3", "4", "5"}:
             self._choose_severity(key)
             return "break"
+        if key == "0":
+            if self.current_item.kind in EXPOSURE_KINDS:
+                self._open_exposure_reselect_menu()
+            else:
+                self._choose_category(self.current_item.kind)
+            return "break"
         category = {
-            "0": self.current_item.kind,
             "6": "scratch",
             "7": "embedded_fm",
             "8": "external_fm",

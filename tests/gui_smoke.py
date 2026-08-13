@@ -28,12 +28,16 @@ from guidezilla_annotator.ui import (
     APP_LOGO_MAX_WIDTH,
     AnnotatorApp,
     COLORS,
+    EXPOSURE_KIND_ORDER,
+    EXPOSURE_KINDS,
+    EXPOSURE_RESELECT_KEY,
     FILTERS,
     NAV_BUTTON_WIDTH,
     QUEUE_CAMERA_COLUMN_WIDTH,
     QUEUE_STATUS_COLUMN_WIDTH,
     QUEUE_TREE_INDENT,
     QUEUE_TREE_ROW_HEIGHT,
+    category_options,
     category_title,
     hit_test_boxes,
     is_customer_review_candidate,
@@ -394,6 +398,65 @@ def main() -> None:
                 assert saved.customer_severity == "4"
         app.apply_related_var.set(True)
 
+        assert repeated_item.kind in EXPOSURE_KINDS
+        exposure_options = tuple(
+            category
+            for category in category_options(repeated_item)
+            if category in EXPOSURE_KINDS
+        )
+        assert exposure_options[0] == repeated_item.kind
+        assert set(exposure_options) == EXPOSURE_KINDS
+
+        app.select_item(repeated_item)
+        root.update()
+        assert app.category_var.get() == repeated_item.kind
+        reselect_button = app.category_buttons[EXPOSURE_RESELECT_KEY]
+        assert reselect_button.cget("text") == (
+            f"0  {category_title(repeated_item.kind)} ▾"
+        )
+
+        opened_options: list[tuple[str, ...]] = []
+        app._open_exposure_reselect_menu = (
+            lambda options=None: opened_options.append(
+                options or app._exposure_reselect_options(repeated_item)
+            )
+        )
+        zero_event = SimpleNamespace(widget=app.camera_canvases[0], char="0")
+        assert app._on_classification_hotkey(zero_event) == "break"
+        assert opened_options and set(opened_options[0]) == EXPOSURE_KINDS
+        del app._open_exposure_reselect_menu
+
+        reselected_kind = next(
+            kind for kind in EXPOSURE_KIND_ORDER if kind != repeated_item.kind
+        )
+        app.comment_text.delete("1.0", "end")
+        app.comment_text.insert("1.0", "Reselected exposure type")
+        app._choose_category(reselected_kind)
+        root.update()
+        assert app.category_var.get() == reselected_kind
+        assert app.severity_var.get() == ""
+        assert reselect_button.cget("text") == (
+            f"0  {category_title(reselected_kind)} ▾"
+        )
+        assert app.save_status_var.get().startswith(
+            f"{category_title(reselected_kind)} selected"
+        )
+        unsaved_check = app.store.get(repeated_item)
+        assert unsaved_check is not None
+        assert unsaved_check.customer_defect_type == repeated_item.kind
+
+        app.severity_buttons["5"].invoke()
+        root.update()
+        assert app.save_status_var.get().startswith(
+            f"Applied to {len(eligible_group)} matching views"
+        )
+        for candidate in eligible_group:
+            updated = app.store.get(candidate)
+            assert updated is not None
+            assert updated.customer_defect_type == reselected_kind
+            assert updated.customer_severity == "5"
+            assert updated.comment == "Reselected exposure type"
+
         review_item = app.filtered_items[0]
         app.select_item(review_item)
         root.update()
@@ -531,8 +594,8 @@ def main() -> None:
         "hotkey auto-save, customer-only details, "
         "centered navigation, focus/H-key, clickable-box, zoom/pan/reset, "
         "stay-on-save, matching-view carry-over/single-view override, "
-        "category/severity storage, reviewed manifest, and saved-choice "
-        "highlight checks passed."
+        "exposure-type reselect hotkey, category/severity storage, "
+        "reviewed manifest, and saved-choice highlight checks passed."
     )
 
 
