@@ -5,6 +5,36 @@ from pathlib import Path
 from typing import Mapping
 
 
+ALLOWED_EXPORT_IMAGE_SUFFIXES = frozenset({".png"})
+
+
+def resolve_export_image(
+    run_directory: Path,
+    relative_path: str,
+) -> Path | None:
+    """Resolve a machine-export PNG without allowing path traversal."""
+    path_text = relative_path.strip()
+    if not path_text:
+        return None
+    candidate = Path(path_text)
+    if candidate.is_absolute():
+        return None
+    try:
+        run_root = run_directory.resolve(strict=True)
+        resolved = run_root.joinpath(
+            *path_text.replace("\\", "/").split("/")
+        ).resolve(strict=True)
+        resolved.relative_to(run_root)
+    except (OSError, ValueError):
+        return None
+    if (
+        not resolved.is_file()
+        or resolved.suffix.lower() not in ALLOWED_EXPORT_IMAGE_SUFFIXES
+    ):
+        return None
+    return resolved
+
+
 @dataclass(frozen=True)
 class ImageRecord:
     trigger_id: str
@@ -64,15 +94,7 @@ class RunData:
 
     def processed_image_for(self, item: DefectItem) -> Path | None:
         """Resolve a saved processed/stitched image from the machine export."""
-        relative_path = item.processed_image.strip()
-        if not relative_path:
-            return None
-        candidate = Path(relative_path)
-        if not candidate.is_absolute():
-            candidate = self.directory.joinpath(
-                *relative_path.replace("\\", "/").split("/")
-            )
-        return candidate if candidate.is_file() else None
+        return resolve_export_image(self.directory, item.processed_image)
 
 
 @dataclass

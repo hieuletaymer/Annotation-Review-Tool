@@ -5,7 +5,7 @@ detections. It reads the machine export without changing it and saves customer
 classifications in a separate annotation project. A compact white-and-orange
 Taymer brand mark appears at the far-left of the dark application header.
 
-This customer-focused `0.4.0` copy keeps the original Annotation Review
+This customer-focused `0.4.2` copy keeps the original Annotation Review
 workflow and adapts a small set of useful ideas from Taymer's engineering
 labeling tools. Model checkpoints, inference settings, training controls, and
 other engineering-only options remain outside the customer interface.
@@ -134,7 +134,7 @@ Windows it is stored separately for each user at:
 The customer can run the versioned file in `dist` directly:
 
 ```text
-AnnotationReview-0.4.0.exe
+AnnotationReview-0.4.2.exe
 ```
 
 Python and Pillow are bundled into this single file, so the customer does not
@@ -144,6 +144,26 @@ seconds while Windows extracts the bundled application.
 
 The release EXE can be copied anywhere. Review results still save beside the
 selected source export in its separate `<source-name>_annotations` folder.
+
+## Security and privacy
+
+- The customer application is offline. It has no network client, telemetry,
+  cloud upload, automatic updater, browser integration, or remote service.
+- It does not request administrator access. Inspection images and annotations
+  remain on the local computer or customer-managed storage selected by the
+  user.
+- Machine-export images must be PNG files inside their owning run folder.
+  Absolute paths, `..` traversal, links outside the run, and renamed non-PNG
+  files are rejected.
+- The source machine export is read-only. The app writes review files only to
+  the separate sibling `<source-name>_annotations` folder and stores resume
+  state under `%LOCALAPPDATA%\Taymer\AnnotationReview`.
+- The Windows EXE is unsigned unless Taymer applies an Authenticode code-signing
+  certificate. IT should obtain the SHA-256 checksum directly from Taymer and
+  compare it before allowing the file.
+- Only open inspection exports received through the approved Taymer/BSCI
+  workflow. No desktop application should treat arbitrary third-party files as
+  trusted input.
 
 ## Annotation files
 
@@ -212,7 +232,7 @@ Every code change requires a new build; an existing EXE does not update itself.
 
 1. Make and test the source-code changes.
 2. Increase `__version__` in `guidezilla_annotator/__init__.py`, for example
-   from `0.4.0` to `0.4.1`.
+   from `0.4.2` to `0.4.3`.
 3. Double-click `build_exe.bat`.
 4. After the tests and build finish, send the newly versioned EXE from `dist`
    to the customer.

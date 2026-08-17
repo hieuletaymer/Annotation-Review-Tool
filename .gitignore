@@ -8,7 +8,9 @@ htmlcov/
 Sample/
 build/
 dist/
+handoff/
 *.spec
 .idea/
 .vscode/
 *.log
+install.cmd

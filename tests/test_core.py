@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from guidezilla_annotator.dataset import DatasetError, load_dataset
+from guidezilla_annotator.models import resolve_export_image
 from guidezilla_annotator.related import RelatedDetectionIndex
 from guidezilla_annotator.session import SessionState, SessionStore
 from guidezilla_annotator.storage import (
@@ -36,6 +37,7 @@ from guidezilla_annotator.ui import (
     sort_queue_items,
     system_box_color,
     zoom_crop,
+    _load_image,
 )
 
 
@@ -51,6 +53,66 @@ if not SAMPLE_ROOT.is_dir() and (
 ).is_dir():
     SAMPLE_ROOT = PROJECT_ROOT.parent / "FAT_samples"
 HAS_SAMPLE_DATA = SAMPLE_ROOT.is_dir()
+
+
+class SecurityInputTests(unittest.TestCase):
+    def test_export_image_paths_cannot_escape_the_run_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            dataset_root = Path(temp_dir) / "export"
+            run_dir = dataset_root / "run1"
+            image_dir = run_dir / "images"
+            image_dir.mkdir(parents=True)
+            valid_png = image_dir / "frame.png"
+            valid_png.write_bytes(b"placeholder")
+            outside_png = dataset_root / "outside.png"
+            outside_png.write_bytes(b"placeholder")
+            wrong_type = image_dir / "frame.jpg"
+            wrong_type.write_bytes(b"placeholder")
+
+            self.assertEqual(
+                resolve_export_image(run_dir, "images/frame.png"),
+                valid_png.resolve(),
+            )
+            self.assertIsNone(
+                resolve_export_image(run_dir, "../outside.png")
+            )
+            self.assertIsNone(
+                resolve_export_image(run_dir, str(outside_png.resolve()))
+            )
+            self.assertIsNone(
+                resolve_export_image(run_dir, "images/frame.jpg")
+            )
+
+    def test_dataset_rejects_traversal_paths_from_csv(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            dataset_root = Path(temp_dir) / "export"
+            run_dir = dataset_root / "run1"
+            run_dir.mkdir(parents=True)
+            (dataset_root / "outside.png").write_bytes(b"placeholder")
+            (run_dir / "defects.csv").write_text(
+                "defect_id,trigger_id,camera,processed_image\n"
+                "d1,1,1,../outside.png\n",
+                encoding="utf-8",
+            )
+            (run_dir / "images.csv").write_text(
+                "trigger_id,camera,image_kind,image_relative_path\n"
+                "1,1,raw,../outside.png\n",
+                encoding="utf-8",
+            )
+
+            dataset = load_dataset(dataset_root)
+            item = dataset.defects[0]
+            run = dataset.run_for(item)
+            self.assertIsNone(run.image_for("1", 1))
+            self.assertIsNone(run.processed_image_for(item))
+
+    def test_image_loader_rejects_non_png_content(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            disguised_file = Path(temp_dir) / "disguised.png"
+            disguised_file.write_bytes(b"MZ-not-a-png")
+            _load_image.cache_clear()
+            with self.assertRaisesRegex(ValueError, "Only PNG"):
+                _load_image(str(disguised_file))
 
 
 @unittest.skipUnless(

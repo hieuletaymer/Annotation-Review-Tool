@@ -6,6 +6,7 @@ import math
 import os
 import sys
 import tkinter as tk
+import warnings
 from functools import lru_cache
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -426,8 +427,15 @@ def pan_fraction_after_drag(
 
 @lru_cache(maxsize=40)
 def _load_image(path_text: str) -> Image.Image:
-    with Image.open(path_text) as source:
-        return source.convert("RGB").copy()
+    with Path(path_text).open("rb") as handle:
+        if handle.read(8) != b"\x89PNG\r\n\x1a\n":
+            raise ValueError("Only PNG inspection images are supported")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        with Image.open(path_text) as source:
+            if source.format != "PNG":
+                raise ValueError("Only PNG inspection images are supported")
+            return source.convert("RGB").copy()
 
 
 def _friendly(value: str) -> str:
@@ -2674,7 +2682,12 @@ class AnnotatorApp:
             return
         try:
             original = _load_image(str(image_path))
-        except (OSError, ValueError) as exc:
+        except (
+            OSError,
+            ValueError,
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+        ) as exc:
             canvas.create_text(
                 width / 2,
                 height / 2,
@@ -2759,7 +2772,12 @@ class AnnotatorApp:
             return
         try:
             original = _load_image(str(image_path))
-        except (OSError, ValueError) as exc:
+        except (
+            OSError,
+            ValueError,
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+        ) as exc:
             canvas.create_text(
                 width / 2,
                 height / 2,

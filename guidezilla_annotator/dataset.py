@@ -5,7 +5,13 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from .models import Dataset, DefectItem, ImageRecord, RunData
+from .models import (
+    Dataset,
+    DefectItem,
+    ImageRecord,
+    RunData,
+    resolve_export_image,
+)
 
 
 STANDARD_DEFECT_TYPES = {
@@ -36,6 +42,16 @@ def _read_summary(path: Path) -> dict[str, str]:
         for row in _read_csv(path)
         if row.get("Key")
     }
+
+
+def _resolved_file_within(root: Path, path: Path) -> Path | None:
+    """Return an existing file only when its resolved path stays in root."""
+    try:
+        resolved = path.resolve(strict=True)
+        resolved.relative_to(root)
+    except (OSError, ValueError):
+        return None
+    return resolved if resolved.is_file() else None
 
 
 def _as_int(value: str | None, default: int = 0) -> int:
@@ -85,10 +101,8 @@ def _load_images(run_dir: Path) -> dict[tuple[str, int], ImageRecord]:
         relative_path = (row.get("image_relative_path") or "").strip()
         if not trigger_id or camera not in range(1, 6) or not relative_path:
             continue
-        absolute_path = run_dir.joinpath(
-            *relative_path.replace("\\", "/").split("/")
-        )
-        if not absolute_path.exists():
+        absolute_path = resolve_export_image(run_dir, relative_path)
+        if absolute_path is None:
             continue
         record = ImageRecord(
             trigger_id=trigger_id,
@@ -186,7 +200,14 @@ def load_dataset(folder: str | Path) -> Dataset:
     if not root.is_dir():
         raise DatasetError(f"Folder does not exist: {root}")
 
-    defect_files = sorted(root.rglob("defects.csv"))
+    defect_files = sorted(
+        {
+            resolved
+            for path in root.rglob("defects.csv")
+            if (resolved := _resolved_file_within(root, path)) is not None
+        },
+        key=lambda path: str(path).casefold(),
+    )
     if not defect_files:
         raise DatasetError(
             "No defects.csv files were found. Select a machine-export folder "
