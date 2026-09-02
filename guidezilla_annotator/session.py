@@ -1,14 +1,53 @@
-"""Small per-user session file for reopening the last review position."""
+"""Small machine-local session file for reopening the last review position."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import platform
+import sys
+import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
-SESSION_SCHEMA_VERSION = 1
+SESSION_SCHEMA_VERSION = 2
+SESSION_FILE_NAME = "session.json"
+
+
+def _application_directory() -> Path:
+    """Return the folder containing the packaged EXE (or source checkout)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[1]
+
+
+def _windows_machine_guid() -> str:
+    if os.name != "nt":
+        return ""
+    try:
+        import winreg
+
+        access = winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Cryptography",
+            0,
+            access,
+        ) as key:
+            value, _value_type = winreg.QueryValueEx(key, "MachineGuid")
+        return str(value).strip()
+    except (ImportError, OSError):
+        return ""
+
+
+def _machine_fingerprint() -> str:
+    """Return a one-way machine identifier without storing raw OS identifiers."""
+    identity = _windows_machine_guid()
+    if not identity:
+        identity = f"{platform.node()}|{uuid.getnode():012x}"
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -29,47 +68,29 @@ class SessionState:
 
 
 class SessionStore:
-    def __init__(self, path: str | Path | None = None):
-        self._custom_path = path is not None
+    def __init__(
+        self,
+        path: str | Path | None = None,
+        *,
+        machine_id: str | None = None,
+    ):
         self.path = Path(path) if path else self.default_path()
-
-    @staticmethod
-    def _data_root() -> Path:
-        local_app_data = os.environ.get("LOCALAPPDATA")
-        if local_app_data:
-            return Path(local_app_data)
-        return Path.home() / ".local" / "share"
+        self.machine_id = machine_id or _machine_fingerprint()
 
     @classmethod
     def default_path(cls) -> Path:
-        return cls._data_root() / "Taymer" / "AnnotationReview" / "session.json"
-
-    @classmethod
-    def legacy_path(cls) -> Path:
-        return cls._data_root() / "Taymer" / "GuidezillaReview" / "session.json"
+        return _application_directory() / SESSION_FILE_NAME
 
     def load(self) -> SessionState | None:
-        state = self._load_path(self.path)
-        if state is not None:
-            return state
-        if self._custom_path or self.path.exists():
-            return None
+        return self._load_path(self.path)
 
-        legacy_state = self._load_path(self.legacy_path())
-        if legacy_state is not None:
-            try:
-                self.save(legacy_state)
-            except OSError:
-                pass
-        return legacy_state
-
-    @staticmethod
-    def _load_path(path: Path) -> SessionState | None:
+    def _load_path(self, path: Path) -> SessionState | None:
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
             if (
                 not isinstance(payload, dict)
                 or payload.get("schema_version") != SESSION_SCHEMA_VERSION
+                or payload.get("machine_id") != self.machine_id
             ):
                 return None
             state = payload.get("state")
@@ -97,6 +118,7 @@ class SessionStore:
         temporary_path = self.path.with_suffix(self.path.suffix + ".tmp")
         payload = {
             "schema_version": SESSION_SCHEMA_VERSION,
+            "machine_id": self.machine_id,
             "state": asdict(state),
         }
         temporary_path.write_text(

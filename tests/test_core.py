@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
@@ -628,17 +629,26 @@ class SessionStoreTests(unittest.TestCase):
             path.write_text("{not valid JSON", encoding="utf-8")
             self.assertIsNone(store.load())
 
-    def test_legacy_session_is_migrated_to_generic_app_name(self) -> None:
+    def test_session_from_another_machine_is_not_loaded(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
-            with patch.dict(os.environ, {"LOCALAPPDATA": temp_dir}):
-                state = SessionState(dataset_path=str(SAMPLE_ROOT))
-                legacy_store = SessionStore(SessionStore.legacy_path())
-                legacy_store.save(state)
+            path = Path(temp_dir) / "session.json"
+            state = SessionState(dataset_path=str(SAMPLE_ROOT))
+            SessionStore(path, machine_id="source-pc").save(state)
 
-                current_store = SessionStore()
-                self.assertIn("AnnotationReview", str(current_store.path))
-                self.assertEqual(current_store.load(), state)
-                self.assertTrue(current_store.path.exists())
+            copied_store = SessionStore(path, machine_id="destination-pc")
+            self.assertIsNone(copied_store.load())
+
+    def test_packaged_session_is_stored_next_to_executable(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            executable = Path(temp_dir) / "AnnotationReview-0.4.3.exe"
+            with (
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(sys, "executable", str(executable)),
+            ):
+                self.assertEqual(
+                    SessionStore.default_path(),
+                    executable.parent / "session.json",
+                )
 
 
 if __name__ == "__main__":

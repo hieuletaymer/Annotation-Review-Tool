@@ -5,7 +5,7 @@ detections. It reads the machine export without changing it and saves customer
 classifications in a separate annotation project. A compact white-and-orange
 Taymer brand mark appears at the far-left of the dark application header.
 
-This customer-focused `0.4.2` copy keeps the original Annotation Review
+This customer-focused `0.4.3` copy keeps the original Annotation Review
 workflow and adapts a small set of useful ideas from Taymer's engineering
 labeling tools. Model checkpoints, inference settings, training controls, and
 other engineering-only options remain outside the customer interface.
@@ -122,19 +122,23 @@ When the app closes normally, it remembers the current machine-export folder,
 queue filter, view mode, and selected detection. The next launch automatically
 reopens that folder and returns to the same review position.
 
-This setting does not modify the machine export or annotation files. On
-Windows it is stored separately for each user at:
+This setting does not modify the machine export or annotation files. In the
+packaged Windows release it is stored next to the EXE at:
 
 ```text
-%LOCALAPPDATA%\Taymer\AnnotationReview\session.json
+<folder-containing-the-EXE>\session.json
 ```
+
+The session is tied to the PC that created it. If the application folder is
+copied to another PC, the copied session is ignored and the app starts with no
+inspection data loaded. The EXE folder must be writable for resume to work.
 
 ## Customer Windows release
 
 The customer can run the versioned file in `dist` directly:
 
 ```text
-AnnotationReview-0.4.2.exe
+AnnotationReview-0.4.3.exe
 ```
 
 Python and Pillow are bundled into this single file, so the customer does not
@@ -156,8 +160,8 @@ selected source export in its separate `<source-name>_annotations` folder.
   Absolute paths, `..` traversal, links outside the run, and renamed non-PNG
   files are rejected.
 - The source machine export is read-only. The app writes review files only to
-  the separate sibling `<source-name>_annotations` folder and stores resume
-  state under `%LOCALAPPDATA%\Taymer\AnnotationReview`.
+  the separate sibling `<source-name>_annotations` folder and stores the
+  machine-bound resume state in `session.json` next to the EXE.
 - The Windows EXE is unsigned unless Taymer applies an Authenticode code-signing
   certificate. IT should obtain the SHA-256 checksum directly from Taymer and
   compare it before allowing the file.
@@ -232,7 +236,7 @@ Every code change requires a new build; an existing EXE does not update itself.
 
 1. Make and test the source-code changes.
 2. Increase `__version__` in `guidezilla_annotator/__init__.py`, for example
-   from `0.4.2` to `0.4.3`.
+   from `0.4.3` to `0.4.4`.
 3. Double-click `build_exe.bat`.
 4. After the tests and build finish, send the newly versioned EXE from `dist`
    to the customer.

@@ -13,4 +13,5 @@ handoff/
 .idea/
 .vscode/
 *.log
+session.json
 install.cmd
