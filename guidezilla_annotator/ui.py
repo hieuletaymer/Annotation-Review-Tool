@@ -1509,7 +1509,6 @@ class AnnotatorApp:
             filter_name=self.filter_var.get(),
             sort_name=self.queue_sort_var.get(),
             view_mode=self.view_var.get(),
-            show_technical=self.show_technical_var.get(),
             run_key=selected_key[0],
             defect_id=selected_key[1],
         )

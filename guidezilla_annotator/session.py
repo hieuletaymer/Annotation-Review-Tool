@@ -56,7 +56,6 @@ class SessionState:
     filter_name: str = "Review Queue"
     sort_name: str = "Priority"
     view_mode: str = "Defect Focus"
-    show_technical: bool = False
     run_key: str = ""
     defect_id: str = ""
 
@@ -106,7 +105,6 @@ class SessionStore:
                     state.get("sort_name", "Priority")
                 ),
                 view_mode=str(state.get("view_mode", "Defect Focus")),
-                show_technical=bool(state.get("show_technical", False)),
                 run_key=str(state.get("run_key", "")),
                 defect_id=str(state.get("defect_id", "")),
             )

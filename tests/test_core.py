@@ -618,11 +618,12 @@ class SessionStoreTests(unittest.TestCase):
                 filter_name="Annotated",
                 sort_name="Borderline priority",
                 view_mode="Full Frame",
-                show_technical=True,
                 run_key="run-1",
                 defect_id="defect-2",
             )
             store.save(state)
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("show_technical", payload["state"])
             self.assertEqual(store.load(), state)
             self.assertEqual(store.load().selected_key, ("run-1", "defect-2"))
 
@@ -640,7 +641,7 @@ class SessionStoreTests(unittest.TestCase):
 
     def test_packaged_session_is_stored_next_to_executable(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
-            executable = Path(temp_dir) / "AnnotationReview-0.4.3.exe"
+            executable = Path(temp_dir) / "AnnotationReview-0.4.4.exe"
             with (
                 patch.object(sys, "frozen", True, create=True),
                 patch.object(sys, "executable", str(executable)),

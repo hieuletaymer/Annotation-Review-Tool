@@ -1,15 +1,15 @@
-ANNOTATION REVIEW 0.4.3 - QUICK START
+ANNOTATION REVIEW 0.4.4 - QUICK START
 =====================================
 
 1. Extract this folder to a location where you can save files.
-2. Run AnnotationReview-0.4.3.exe.
+2. Run AnnotationReview-0.4.4.exe.
 3. Select Open inspection data and choose the original batch folder.
 4. Reviews save automatically in a sibling folder named
    <batch-name>_annotations. The original batch is not changed.
 
-To continue on another Device, send both the original batch folder and its complete
-<batch-name>_annotations folder. Keep them beside each other. The next person
-opens the original batch and selects the Unannotated filter.
+To continue on another device, send both the original batch folder and its
+complete <batch-name>_annotations folder. Keep them beside each other. The next
+person opens the original batch and selects the Unannotated filter.
 
 Returning completed reviews to Taymer:
 1. Close the application so all review files are finished saving.
@@ -26,8 +26,9 @@ retraining separately after receiving and validating the returned data.
 Important:
 - No installation, internet connection, or administrator privileges are needed.
 - The app does not upload data or modify the original batch.
-- Resume state is saved as session.json next to the EXE and works only on the Device
-  that created it. A copied app folder starts with no batch loaded on another Device.
+- Resume state is saved as session.json next to the EXE and works only on the
+  device that created it. A copied app folder starts with no batch loaded on
+  another device.
 - If Windows or company security blocks the EXE, ask your IT team for help. Do
   not disable or bypass company security controls.
 
