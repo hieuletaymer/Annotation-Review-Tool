@@ -5,7 +5,7 @@ detections. It reads the machine export without changing it and saves customer
 classifications in a separate annotation project. A compact white-and-orange
 Taymer brand mark appears at the far-left of the dark application header.
 
-This customer-focused `0.4.5` copy keeps the original Annotation Review
+This customer-focused `0.4.7` copy keeps the original Annotation Review
 workflow and adapts a small set of useful ideas from Taymer's engineering
 labeling tools. Model checkpoints, inference settings, training controls, and
 other engineering-only options remain outside the customer interface.
@@ -80,6 +80,12 @@ other engineering-only options remain outside the customer interface.
 14. Only one Annotation Review instance can run in a Windows session. Opening
     it again displays a message, restores the existing window when possible,
     and closes the duplicate before it can write annotation data.
+15. **Create ZIP** confirms that the sibling annotation folder belongs to the
+    currently open original batch and refreshes the reviewed manifest. Choose
+    **Yes** to include the original batch and annotation folder as two sibling
+    folders, or **No** to include only the annotation folder when the next
+    reviewer already has the exact original batch. The app asks for
+    confirmation before exporting an unfinished review.
 
 The customer panel shows only the review task, instructions, customer choices,
 comments, and saved status. Classifier results, pass-risk values, clear-fail
@@ -138,7 +144,7 @@ inspection data loaded. The EXE folder must be writable for resume to work.
 The customer can run the versioned file in `dist` directly:
 
 ```text
-AnnotationReview-0.4.5.exe
+AnnotationReview-0.4.7.exe
 ```
 
 Python and Pillow are bundled into this single file, so the customer does not
@@ -236,7 +242,7 @@ Every code change requires a new build; an existing EXE does not update itself.
 
 1. Make and test the source-code changes.
 2. Increase `__version__` in `guidezilla_annotator/__init__.py`, for example
-   from `0.4.5` to `0.4.6`.
+   from `0.4.7` to `0.4.8`.
 3. Double-click `build_exe.bat`.
 4. After the tests and build finish, send the newly versioned EXE from `dist`
    to the customer.

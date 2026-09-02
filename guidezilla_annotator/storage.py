@@ -100,14 +100,39 @@ class AnnotationStore:
                 schema_version = int(current.get("schema_version", 0))
             except (TypeError, ValueError):
                 schema_version = 0
-            if schema_version >= 3:
+            source_dataset_name = current.get("source_dataset_name")
+            if not isinstance(source_dataset_name, str):
+                source_dataset_name = ""
+            source_dataset_name = source_dataset_name.strip()
+            if not source_dataset_name:
+                source_dataset = current.get("source_dataset")
+                if isinstance(source_dataset, str):
+                    normalized = (
+                        source_dataset.strip()
+                        .replace("\\", "/")
+                        .rstrip("/")
+                    )
+                    source_dataset_name = (
+                        normalized.rsplit("/", 1)[-1]
+                        if normalized
+                        else ""
+                    )
+            if (
+                schema_version >= 4
+                and source_dataset_name
+                and "source_dataset" not in current
+            ):
                 return
             payload = current
-            payload["schema_version"] = 3
+            payload["schema_version"] = 4
+            payload["source_dataset_name"] = (
+                source_dataset_name or self.dataset_root.name
+            )
+            payload.pop("source_dataset", None)
         else:
             payload = {
-                "schema_version": 3,
-                "source_dataset": str(self.dataset_root),
+                "schema_version": 4,
+                "source_dataset_name": self.dataset_root.name,
                 "created_at_utc": datetime.now(timezone.utc).isoformat(),
                 "note": (
                     "The source machine export remains read-only. "

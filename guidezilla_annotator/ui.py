@@ -16,6 +16,11 @@ from . import __version__
 from .dataset import DatasetError, load_dataset
 from .models import Dataset, DefectItem
 from .related import RelatedDetectionIndex
+from .return_package import (
+    ReturnPackageError,
+    create_return_package,
+    validate_return_package,
+)
 from .session import DEFAULT_REVIEWER_NAME, SessionState, SessionStore
 from .storage import Annotation, AnnotationStore
 
@@ -763,6 +768,12 @@ class AnnotatorApp:
             text="Open saved reviews",
             command=self.open_annotations_folder,
         ).pack(side="left", padx=4)
+        self.return_zip_button = ttk.Button(
+            top,
+            text="Create ZIP",
+            command=self.create_return_zip,
+        )
+        self.return_zip_button.pack(side="left", padx=4)
         ttk.Label(
             top,
             textvariable=self.dataset_var,
@@ -1550,6 +1561,95 @@ class AnnotatorApp:
                 str(self.store.project_dir),
                 parent=self.root,
             )
+
+    def create_return_zip(self) -> None:
+        if not self.dataset or not self.store:
+            messagebox.showinfo(
+                "No inspection data",
+                "Open the original inspection batch first.",
+                parent=self.root,
+            )
+            return
+
+        try:
+            validate_return_package(self.dataset, self.store)
+        except (ReturnPackageError, OSError, csv.Error) as exc:
+            messagebox.showerror(
+                "Could not create ZIP",
+                str(exc),
+                parent=self.root,
+            )
+            return
+
+        eligible_items = [
+            item
+            for item in self.dataset.defects
+            if is_customer_review_candidate(item)
+        ]
+        reviewed_count = sum(
+            self.store.get(item) is not None for item in eligible_items
+        )
+        if reviewed_count < len(eligible_items):
+            should_continue = messagebox.askyesno(
+                "Review is not complete",
+                f"{reviewed_count:,} of {len(eligible_items):,} review items "
+                "are complete.\n\nCreate a partial return ZIP?",
+                parent=self.root,
+            )
+            if not should_continue:
+                return
+
+        include_original = messagebox.askyesnocancel(
+            "Include the original batch?",
+            "Yes — include the original batch and its annotation folder as "
+            "two sibling folders.\n\n"
+            "No — include only the annotation folder.\n\n"
+            "Cancel — do not create a ZIP.",
+            parent=self.root,
+        )
+        if include_original is None:
+            return
+
+        self.save_status_var.set("Creating ZIP… do not close the application")
+        self.root.update_idletasks()
+        try:
+            result = create_return_package(
+                self.dataset,
+                self.store,
+                include_original=include_original,
+            )
+        except (ReturnPackageError, OSError, csv.Error) as exc:
+            messagebox.showerror(
+                "Could not create ZIP",
+                str(exc),
+                parent=self.root,
+            )
+            return
+
+        self.save_status_var.set(f"ZIP created: {result.archive_path.name}")
+        package_contents = (
+            "the original batch and annotation folder"
+            if result.includes_original
+            else "the annotation folder only"
+        )
+        open_folder = messagebox.askyesno(
+            "ZIP created",
+            "The original batch and annotation folder matched successfully.\n\n"
+            f"Created {result.archive_path.name} with "
+            f"{result.reviewed_count:,} saved review(s). It contains "
+            f"{package_contents}.\n\n"
+            "Open the folder containing the ZIP?",
+            parent=self.root,
+        )
+        if open_folder:
+            try:
+                os.startfile(result.archive_path.parent)  # type: ignore[attr-defined]
+            except (AttributeError, OSError):
+                messagebox.showinfo(
+                    "Return ZIP location",
+                    str(result.archive_path),
+                    parent=self.root,
+                )
 
     def _queue_search_refresh(self) -> None:
         if self.search_job:

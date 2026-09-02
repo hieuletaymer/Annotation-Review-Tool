@@ -3,7 +3,7 @@
 ## Supported release
 
 Only the newest release provided directly by Taymer is supported for customer
-use. For the BSCI handoff, that release is Annotation Review 0.4.5 or newer.
+use. For the BSCI handoff, that release is Annotation Review 0.4.7 or newer.
 
 ## Application boundary
 

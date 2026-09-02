@@ -527,7 +527,9 @@ class AnnotationStoreTests(unittest.TestCase):
             project = json.loads(
                 reloaded.manifest_path.read_text(encoding="utf-8")
             )
-            self.assertEqual(project["schema_version"], 3)
+            self.assertEqual(project["schema_version"], 4)
+            self.assertEqual(project["source_dataset_name"], SAMPLE_ROOT.name)
+            self.assertNotIn("source_dataset", project)
         source_after = (source_csv.stat().st_size, source_csv.stat().st_mtime_ns)
         self.assertEqual(source_after, source_before)
 
@@ -586,7 +588,7 @@ class AnnotationStoreTests(unittest.TestCase):
                 json.loads(store.manifest_path.read_text(encoding="utf-8"))[
                     "schema_version"
                 ],
-                3,
+                4,
             )
 
             store.save(
