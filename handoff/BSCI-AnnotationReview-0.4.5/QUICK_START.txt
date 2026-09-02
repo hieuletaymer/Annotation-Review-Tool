@@ -1,8 +1,8 @@
-ANNOTATION REVIEW 0.4.4 - QUICK START
+ANNOTATION REVIEW 0.4.5 - QUICK START
 =====================================
 
 1. Extract this folder to a location where you can save files.
-2. Run AnnotationReview-0.4.4.exe.
+2. Run AnnotationReview-0.4.5.exe.
 3. Select Open inspection data and choose the original batch folder.
 4. Reviews save automatically in a sibling folder named
    <batch-name>_annotations. The original batch is not changed.
@@ -17,8 +17,6 @@ Returning completed reviews to Taymer:
    batch and create a ZIP file from that folder.
 3. Return the ZIP to Taymer using the approved company file-transfer method.
    Do not rename or manually edit the files inside it.
-4. If Taymer does not already have the matching original batch and images,
-   Taymer may request them separately for retraining.
 
 The application records review decisions only. Taymer performs any model
 retraining separately after receiving and validating the returned data.
@@ -26,11 +24,11 @@ retraining separately after receiving and validating the returned data.
 Important:
 - No installation, internet connection, or administrator privileges are needed.
 - The app does not upload data or modify the original batch.
+- The Reviewer field starts as BSCI. A reviewer can enter their preferred name;
+  it is saved in session.json and restored on that device.
 - Resume state is saved as session.json next to the EXE and works only on the
   device that created it. A copied app folder starts with no batch loaded on
   another device.
-- If Windows or company security blocks the EXE, ask your IT team for help. Do
-  not disable or bypass company security controls.
 
 What this application is made with:
 - A simple 64-bit Windows desktop application written in Python 3.13.14.

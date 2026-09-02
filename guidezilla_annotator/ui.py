@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import csv
-import getpass
 import math
 import os
 import sys
@@ -17,7 +16,7 @@ from . import __version__
 from .dataset import DatasetError, load_dataset
 from .models import Dataset, DefectItem
 from .related import RelatedDetectionIndex
-from .session import SessionState, SessionStore
+from .session import DEFAULT_REVIEWER_NAME, SessionState, SessionStore
 from .storage import Annotation, AnnotationStore
 
 
@@ -523,10 +522,10 @@ class AnnotatorApp:
         self.queue_sort_var = tk.StringVar(value=DEFAULT_QUEUE_OPTION)
         self.search_var = tk.StringVar()
         self.view_var = tk.StringVar(value="Defect Focus")
-        # Developer scores are deliberately hidden at every application start.
-        # The session field is retained so older saved sessions still load.
+        # Developer scores are deliberately hidden at every application start
+        # and are never written to the customer session file.
         self.show_technical_var = tk.BooleanVar(value=False)
-        self.reviewer_var = tk.StringVar(value=getpass.getuser())
+        self.reviewer_var = tk.StringVar(value=DEFAULT_REVIEWER_NAME)
         self.category_var = tk.StringVar()
         self.defect_type_var = self.category_var
         self.severity_var = tk.StringVar()
@@ -561,6 +560,8 @@ class AnnotatorApp:
         previous_session = (
             self.session_store.load() if self.resume_last_session else None
         )
+        if previous_session:
+            self.reviewer_var.set(previous_session.reviewer_name)
         startup_folder = (
             Path(initial_folder)
             if initial_folder
@@ -1511,6 +1512,9 @@ class AnnotatorApp:
             view_mode=self.view_var.get(),
             run_key=selected_key[0],
             defect_id=selected_key[1],
+            reviewer_name=(
+                self.reviewer_var.get().strip() or DEFAULT_REVIEWER_NAME
+            ),
         )
         try:
             self.session_store.save(state)
@@ -2533,6 +2537,7 @@ class AnnotatorApp:
             preserve_key=saved_item.key,
             keep_current_if_filtered_out=True,
         )
+        self._save_session()
         self.schedule_render()
 
     @staticmethod

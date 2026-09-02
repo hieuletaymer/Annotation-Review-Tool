@@ -620,15 +620,39 @@ class SessionStoreTests(unittest.TestCase):
                 view_mode="Full Frame",
                 run_key="run-1",
                 defect_id="defect-2",
+                reviewer_name="BSCI Reviewer",
             )
             store.save(state)
             payload = json.loads(path.read_text(encoding="utf-8"))
             self.assertNotIn("show_technical", payload["state"])
+            self.assertEqual(
+                payload["state"]["reviewer_name"], "BSCI Reviewer"
+            )
             self.assertEqual(store.load(), state)
             self.assertEqual(store.load().selected_key, ("run-1", "defect-2"))
 
             path.write_text("{not valid JSON", encoding="utf-8")
             self.assertIsNone(store.load())
+
+    def test_legacy_session_defaults_reviewer_to_bsci(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "session.json"
+            store = SessionStore(path, machine_id="test-pc")
+            path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "machine_id": "test-pc",
+                        "state": {"dataset_path": str(SAMPLE_ROOT)},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            loaded = store.load()
+            self.assertIsNotNone(loaded)
+            assert loaded is not None
+            self.assertEqual(loaded.reviewer_name, "BSCI")
 
     def test_session_from_another_machine_is_not_loaded(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -641,7 +665,7 @@ class SessionStoreTests(unittest.TestCase):
 
     def test_packaged_session_is_stored_next_to_executable(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
-            executable = Path(temp_dir) / "AnnotationReview-0.4.4.exe"
+            executable = Path(temp_dir) / "AnnotationReview-0.4.5.exe"
             with (
                 patch.object(sys, "frozen", True, create=True),
                 patch.object(sys, "executable", str(executable)),

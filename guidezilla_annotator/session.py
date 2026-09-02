@@ -14,6 +14,7 @@ from pathlib import Path
 
 SESSION_SCHEMA_VERSION = 2
 SESSION_FILE_NAME = "session.json"
+DEFAULT_REVIEWER_NAME = "BSCI"
 
 
 def _application_directory() -> Path:
@@ -58,6 +59,7 @@ class SessionState:
     view_mode: str = "Defect Focus"
     run_key: str = ""
     defect_id: str = ""
+    reviewer_name: str = DEFAULT_REVIEWER_NAME
 
     @property
     def selected_key(self) -> tuple[str, str] | None:
@@ -98,6 +100,11 @@ class SessionStore:
             dataset_path = state.get("dataset_path")
             if not isinstance(dataset_path, str) or not dataset_path.strip():
                 return None
+            reviewer_name = state.get(
+                "reviewer_name", DEFAULT_REVIEWER_NAME
+            )
+            if not isinstance(reviewer_name, str) or not reviewer_name.strip():
+                reviewer_name = DEFAULT_REVIEWER_NAME
             return SessionState(
                 dataset_path=dataset_path,
                 filter_name=str(state.get("filter_name", "Review Queue")),
@@ -107,6 +114,7 @@ class SessionStore:
                 view_mode=str(state.get("view_mode", "Defect Focus")),
                 run_key=str(state.get("run_key", "")),
                 defect_id=str(state.get("defect_id", "")),
+                reviewer_name=reviewer_name.strip(),
             )
         except (OSError, json.JSONDecodeError, TypeError, ValueError):
             return None
